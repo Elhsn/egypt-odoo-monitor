@@ -141,9 +141,12 @@
     var tb = el('tbody', {});
     rows.forEach(function (r) {
       var row = el('tr', {});
-      r.forEach(function (cell) {
-        if (cell && cell.nodeType) { var td = el('td', {}); td.appendChild(cell); row.appendChild(td); }
-        else row.appendChild(el('td', { text: (cell === null || cell === undefined) ? '—' : String(cell) }));
+      r.forEach(function (cell, i) {
+        var td = el('td', {});
+        if (cell && cell.nodeType) td.appendChild(cell);
+        else td.textContent = (cell === null || cell === undefined) ? '—' : String(cell);
+        if (headers[i]) td.setAttribute('data-label', headers[i]);
+        row.appendChild(td);
       });
       tb.appendChild(row);
     });
