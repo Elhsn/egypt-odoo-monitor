@@ -77,10 +77,8 @@
     var c = DATA.counts || {};
     document.getElementById('fact').textContent = num(c.directoryPartners) + ' directory-listed partners · ' + num(c.clients) + ' observed client IDs';
     var r = document.getElementById('retired');
-    if (DATA.protectedRetiredAt) {
-      r.hidden = false;
-      r.textContent = 'The password-protected copy was retired on ' + fmtDate(DATA.protectedRetiredAt) + '. This public dashboard is the copy that is kept up to date.';
-    } else { r.hidden = true; }
+    r.hidden = true;
+    r.textContent = '';
     var f = document.getElementById('freshness'); f.innerHTML = '';
     f.appendChild(el('span', { text: 'Directory checked ' + fmtDateTime(DATA.directoryCheckedAt || DATA.checkedAt) + ' Cairo' }));
     f.appendChild(el('span', { text: 'Full reference scan ' + fmtDateTime(DATA.fullScanAt || DATA.checkedAt) + ' Cairo' }));
