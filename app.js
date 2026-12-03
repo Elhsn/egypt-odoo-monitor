@@ -66,6 +66,7 @@
   function refTags(r) { return [r[2], r[9], r[6]]; }
 
   var PNAME = {};
+  var BLANK = {};
   function partnerLink(name, cls) {
     if (!name) return null;
     var id = PNAME[name];
@@ -80,7 +81,7 @@
   function logoBox(id, name, cls) {
     var box = el('span', { class: 'logo' + (cls ? ' ' + cls : '') });
     box.appendChild(el('span', { class: 'mono', 'aria-hidden': 'true', text: monogram(name) }));
-    if (id) {
+    if (id && !BLANK[String(id)]) {
       var img = el('img', { src: 'https://odoocdn.com/web/image/res.partner/' + id + '/image_128', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
       img.addEventListener('error', function () { img.setAttribute('hidden', 'hidden'); img.style.display = 'none'; });
       box.appendChild(img);
@@ -587,6 +588,9 @@
     d.references.forEach(function (r) { REF[r[0]] = r; });
     d.partners.forEach(function (p) { PART[p[0]] = p; PNAME[p[1]] = p[0]; });
     (d.history || []).forEach(function (h) { (HIST[h[1]] = HIST[h[1]] || []).push(h); });
+    return fetch('logoblanks.json', { cache: 'no-store' }).then(function (b) { return b.ok ? b.json() : null; }).catch(function () { return null; });
+  }).then(function (b) {
+    ((b && b.blank) || []).forEach(function (id) { BLANK[String(id)] = 1; });
     header(); render();
   }).catch(function (e) {
     document.getElementById('view').textContent = 'The current collection could not be loaded. ' + e.message;
