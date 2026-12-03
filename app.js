@@ -73,13 +73,30 @@
     if (id) b.addEventListener('click', function () { go('#/partner/' + id); });
     return b;
   }
+  function monogram(name) {
+    var parts = String(name || '?').trim().split(/\s+/).filter(Boolean);
+    return ((parts[0] ? parts[0][0] : '?') + (parts[1] ? parts[1][0] : '')).toUpperCase();
+  }
+  function logoBox(id, name, cls) {
+    var box = el('span', { class: 'logo' + (cls ? ' ' + cls : '') });
+    box.appendChild(el('span', { class: 'mono', 'aria-hidden': 'true', text: monogram(name) }));
+    if (id) {
+      var img = el('img', { src: 'https://odoocdn.com/web/image/res.partner/' + id + '/image_128', alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+      img.addEventListener('error', function () { img.setAttribute('hidden', 'hidden'); img.style.display = 'none'; });
+      box.appendChild(img);
+    }
+    return box;
+  }
   function pairCell(name, id, partnerName) {
     var wrap = el('span', { class: 'pair' });
+    wrap.appendChild(logoBox(id, name));
+    var stack = el('span', { class: 'pairstack' });
     var a = el('button', { class: 'linkbtn pairname', type: 'button', text: name || '' });
     if (id) a.addEventListener('click', function () { go('#/client/' + id); });
-    wrap.appendChild(a);
+    stack.appendChild(a);
     var pl = partnerLink(partnerName);
-    if (pl) wrap.appendChild(pl);
+    if (pl) stack.appendChild(pl);
+    wrap.appendChild(stack);
     return wrap;
   }
   function rowPartner(r) {
@@ -254,11 +271,12 @@
     var rows = list.slice(0, (state.page + 1) * PAGE).map(function (p) {
       var name = el('button', { class: 'linkbtn', type: 'button', text: p[1] });
       name.addEventListener('click', function () { go('#/partner/' + p[0]); });
+      var nameCell = el('span', { class: 'pair' }, [logoBox(p[0], p[1]), el('span', { class: 'pairstack' }, [name])]);
       var gl = el('span', { class: 'gl' }, [
         el('span', { class: 'g', text: '+' + p[9] }),
         el('span', { class: 'l', text: '−' + p[10] })
       ]);
-      return [name, p[2], p[4], gl, p[8] ? 'Listed' : 'Directory absent'];
+      return [nameCell, p[2], p[4], gl, p[8] ? 'Listed' : 'Directory absent'];
     });
     w.appendChild(table(['Partner', 'Tier', 'References', 'Gained / lost since ' + fmtDate(DATA.trackingStart), 'Status'], rows));
     w.appendChild(pager(list.length, render));
@@ -302,7 +320,7 @@
     var back = el('button', { class: 'linkbtn', type: 'button', text: '← Back to clients' });
     back.addEventListener('click', function () { go('#/clients'); });
     w.appendChild(back);
-    var head = el('h2', {}, [el('span', { text: name })]);
+    var head = el('h2', {}, [logoBox(r ? r[0] : id, name, 'lg'), el('span', { text: name })]);
     if (r && r[5]) { var hp = partnerLink(r[5], 'h2partner'); if (hp) head.appendChild(hp); }
     w.appendChild(head);
     w.appendChild(el('p', { class: 'muted', text: 'Client ID ' + id + (r ? ' · first observed ' + fmtDate(r[7]) + ' · last observed ' + fmtDate(r[8]) : '') }));
@@ -365,7 +383,7 @@
     var back = el('button', { class: 'linkbtn', type: 'button', text: '← Back to partners' });
     back.addEventListener('click', function () { go('#/partners'); });
     w.appendChild(back);
-    w.appendChild(el('h2', { text: p[1] }));
+    w.appendChild(el('h2', {}, [logoBox(p[0], p[1], 'lg'), el('span', { text: p[1] })]));
     w.appendChild(el('p', { class: 'muted', text: 'Partner ID ' + p[0] + ' · ' + (p[2] || 'tier unrecorded') + ' · ' + num(p[4]) + ' references · ' + (p[8] ? 'directory listed' : 'directory absent, profile live') }));
     var gAll = DATA.allChanges.filter(function (r) { return r[1] === 'Added reference' && r[5] === p[1]; });
     var lAll = DATA.allChanges.filter(function (r) { return r[1] === 'Removed reference' && r[4] === p[1]; });
