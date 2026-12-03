@@ -47,7 +47,7 @@ h3{font-size:16px;margin:22px 0 8px;font-weight:620}
 .filters summary{cursor:pointer;padding:12px 0;font-weight:600;min-height:44px;display:flex;align-items:center}
 .controls{display:flex;flex-wrap:wrap;gap:10px;padding-bottom:12px}
 .datefield,.sortfield{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2);flex:1 1 150px}
-.datefield input,.sortfield select{font:inherit;font-size:14px;padding:9px;border:1px solid var(--hairline);border-radius:6px;background:#fff;color:var(--ink);min-width:0}
+.datefield input,.sortfield select{font:inherit;font-size:14px;padding:9px;border:1px solid var(--hairline);border-radius:6px;background:#fff;color:var(--ink);min-width:0;flex:0 0 auto;width:100%;height:auto}
 .gl{display:inline-flex;gap:8px;white-space:nowrap}
 .gl .g{color:#1a7f5a;font-weight:600}
 .gl .l{color:#a33;font-weight:600}
