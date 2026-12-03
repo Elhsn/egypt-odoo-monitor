@@ -65,6 +65,32 @@
   }
   function refTags(r) { return [r[2], r[9], r[6]]; }
 
+  var PNAME = {};
+  function partnerLink(name, cls) {
+    if (!name) return null;
+    var id = PNAME[name];
+    var b = el('button', { class: 'linkbtn partnerlabel' + (cls ? ' ' + cls : ''), type: 'button', text: name });
+    if (id) b.addEventListener('click', function () { go('#/partner/' + id); });
+    return b;
+  }
+  function pairCell(name, id, partnerName) {
+    var wrap = el('span', { class: 'pair' });
+    var a = el('button', { class: 'linkbtn pairname', type: 'button', text: name || '' });
+    if (id) a.addEventListener('click', function () { go('#/client/' + id); });
+    wrap.appendChild(a);
+    var pl = partnerLink(partnerName);
+    if (pl) wrap.appendChild(pl);
+    return wrap;
+  }
+  function rowPartner(r) {
+    if (!r[2]) return null;
+    var ref = REF[r[2]];
+    if (ref && ref[5]) return ref[5];
+    if (r[5] && PNAME[r[5]]) return r[5];
+    if (r[4] && PNAME[r[4]]) return r[4];
+    return null;
+  }
+
   function route() {
     var h = (window.location.hash || '#/').replace(/^#\/?/, '');
     var parts = h.split('/');
@@ -201,7 +227,10 @@
     rows.forEach(function (r) {
       var a = el('article', { class: 'event' });
       a.appendChild(el('div', { class: 'kind', text: fmtDate(r[0]) + ' · ' + r[1] }));
-      a.appendChild(el('p', {}, [el('strong', { text: r[3] || '' })]));
+      var line = el('p', {}, [el('strong', { text: r[3] || '' })]);
+      var pl = partnerLink(rowPartner(r));
+      if (pl) { line.appendChild(el('span', { class: 'sep', text: '·' })); line.appendChild(pl); }
+      a.appendChild(line);
       if (r[7]) a.appendChild(el('p', { class: 'muted', text: r[7] }));
       box.appendChild(a);
     });
@@ -255,13 +284,9 @@
       return (dayKey(b[8]) || '').localeCompare(dayKey(a[8]) || '');
     });
     var rows = list.slice(0, (state.page + 1) * PAGE).map(function (r) {
-      var name = el('button', { class: 'linkbtn', type: 'button', text: r[1] });
-      name.addEventListener('click', function () { go('#/client/' + r[0]); });
-      var pt = el('button', { class: 'linkbtn', type: 'button', text: r[5] });
-      pt.addEventListener('click', function () { go('#/partner/' + r[4]); });
-      return [name, pt, chips([r[2], r[9]], 'sm'), fmtDate(r[7]), fmtDate(r[8])];
+      return [pairCell(r[1], r[0], r[5]), chips([r[2], r[9]], 'sm'), fmtDate(r[7]), fmtDate(r[8])];
     });
-    w.appendChild(table(['Client', 'Partner', 'Tags', 'First seen', 'Last seen'], rows));
+    w.appendChild(table(['Client', 'Tags', 'First seen', 'Last seen'], rows));
     w.appendChild(pager(list.length, render));
     return w;
   }
@@ -277,7 +302,9 @@
     var back = el('button', { class: 'linkbtn', type: 'button', text: '← Back to clients' });
     back.addEventListener('click', function () { go('#/clients'); });
     w.appendChild(back);
-    w.appendChild(el('h2', { text: name }));
+    var head = el('h2', {}, [el('span', { text: name })]);
+    if (r && r[5]) { var hp = partnerLink(r[5], 'h2partner'); if (hp) head.appendChild(hp); }
+    w.appendChild(head);
     w.appendChild(el('p', { class: 'muted', text: 'Client ID ' + id + (r ? ' · first observed ' + fmtDate(r[7]) + ' · last observed ' + fmtDate(r[8]) : '') }));
     if (r) w.appendChild(chips([r[2], r[9], r[5], r[6]], ''));
     var moves = (DATA.movements || []).filter(function (m) { return String(m[2]) === String(id); });
@@ -324,9 +351,7 @@
     var mine = DATA.references.filter(function (r) { return r[4] === id; });
     w.appendChild(el('h3', { text: 'Current references (' + num(mine.length) + ')' }));
     w.appendChild(table(['Client', 'Industry', 'First seen', 'Last seen'], mine.sort(function (a, b) { return a[1].localeCompare(b[1]); }).map(function (r) {
-      var b = el('button', { class: 'linkbtn', type: 'button', text: r[1] });
-      b.addEventListener('click', function () { go('#/client/' + r[0]); });
-      return [b, r[2] || 'Unclassified', fmtDate(r[7]), fmtDate(r[8])];
+      return [pairCell(r[1], r[0], r[5]), r[2] || 'Unclassified', fmtDate(r[7]), fmtDate(r[8])];
     })));
     var evs = DATA.allChanges.filter(function (r) { return (r[5] === p[1]) || (r[4] === p[1] && r[1] === 'Removed reference'); }).slice(-25).reverse();
     w.appendChild(el('h3', { text: 'Recorded changes' }));
@@ -350,12 +375,12 @@
       return String(b[0]).localeCompare(String(a[0]));
     });
     var rows = list.slice(0, (state.page + 1) * PAGE).map(function (r) {
-      var who = r[3] || '';
-      var cell = who;
-      if (r[2] && REF[r[2]]) {
-        var b = el('button', { class: 'linkbtn', type: 'button', text: who || REF[r[2]][1] });
-        b.addEventListener('click', function () { go('#/client/' + r[2]); });
-        cell = b;
+      var cell;
+      if (r[2]) {
+        var ref = REF[r[2]];
+        cell = pairCell(r[3] || (ref ? ref[1] : ''), r[2], rowPartner(r));
+      } else {
+        cell = partnerLink(r[3]) || (r[3] || '');
       }
       return [fmtDate(r[0]), r[1], cell, r[7] || ''];
     });
@@ -413,7 +438,7 @@
   }).then(function (d) {
     DATA = d;
     d.references.forEach(function (r) { REF[r[0]] = r; });
-    d.partners.forEach(function (p) { PART[p[0]] = p; });
+    d.partners.forEach(function (p) { PART[p[0]] = p; PNAME[p[1]] = p[0]; });
     (d.history || []).forEach(function (h) { (HIST[h[1]] = HIST[h[1]] || []).push(h); });
     header(); render();
   }).catch(function (e) {

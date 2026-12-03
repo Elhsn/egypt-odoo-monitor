@@ -65,3 +65,11 @@ h3{font-size:16px;margin:22px 0 8px;font-weight:620}
   .chip{white-space:normal}
   .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.pair{display:inline-flex;flex-direction:column;gap:1px;align-items:flex-start}
+.pair .pairname{font-weight:600}
+.partnerlabel{font-size:12px;color:var(--ink2);text-decoration:none;font-weight:400;text-align:left}
+.partnerlabel:hover,.partnerlabel:focus{text-decoration:underline;color:var(--teal)}
+.sep{color:var(--ink2);margin:0 6px}
+h2 .h2partner{font-size:15px;font-weight:500;margin-left:10px;color:var(--ink2)}
+h2 .h2partner.partnerlabel{font-size:15px}
