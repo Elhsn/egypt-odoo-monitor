@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var DATA = null, REF = {}, PART = {}, HIST = {};
-  var state = { q: '', from: '', to: '', sort: '', tag: '', page: 0, pfrom: '', pto: '', pjump: '' };
+  var state = { q: '', from: '', to: '', sort: '', tag: '', page: 0, pfrom: '', pto: '', pjump: '', gfrom: '', gto: '' };
   var SORTS = {
     clients: [['newest', 'Newest first (last seen)'], ['oldest', 'Oldest first (last seen)'], ['name', 'Name A to Z'], ['name-desc', 'Name Z to A'], ['partner', 'Partner A to Z']],
     changes: [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['name', 'Name A to Z'], ['name-desc', 'Name Z to A']],
@@ -111,7 +111,7 @@
     document.getElementById('footnote').textContent = 'Latest full scan ' + fmtDateTime(DATA.fullScanAt || DATA.checkedAt) + ' Cairo · public source, no paid data services.';
   }
 
-  var TABS = [['overview', 'Overview'], ['partners', 'Partners'], ['clients', 'Clients'], ['changes', 'Changes'], ['notifications', 'Notifications'], ['audit', 'Audit']];
+  var TABS = [['overview', 'Overview'], ['partners', 'Partners'], ['growth', 'Growth'], ['clients', 'Clients'], ['changes', 'Changes'], ['notifications', 'Notifications'], ['audit', 'Audit']];
   function tabs() {
     var nav = document.getElementById('tabs'); nav.innerHTML = '';
     var cur = route() === 'client' || route() === 'partner' ? 'clients' : route();
@@ -418,6 +418,75 @@
     return w;
   }
 
+  function periodControls(fromKey, toKey, onChange, extraClass) {
+    var box = el('div', { class: 'controls period' + (extraClass ? ' ' + extraClass : '') });
+    var f = el('input', { type: 'date', 'aria-label': 'Period from', value: state[fromKey] || '' });
+    f.addEventListener('change', function () { state[fromKey] = f.value; onChange(); });
+    var t = el('input', { type: 'date', 'aria-label': 'Period to', value: state[toKey] || '' });
+    t.addEventListener('change', function () { state[toKey] = t.value; onChange(); });
+    box.appendChild(el('label', { class: 'datefield' }, [el('span', { text: 'Period from' }), f]));
+    box.appendChild(el('label', { class: 'datefield' }, [el('span', { text: 'Period to' }), t]));
+    if (state[fromKey] || state[toKey]) {
+      var c = el('button', { class: 'more', type: 'button', text: 'Clear period' });
+      c.addEventListener('click', function () { state[fromKey] = ''; state[toKey] = ''; onChange(); });
+      box.appendChild(c);
+    }
+    return box;
+  }
+  function partnerStats(p, from, to) {
+    var base = p[4] - (p[9] - p[10]);
+    var g = 0, l = 0, before = 0, upto = 0;
+    DATA.allChanges.forEach(function (r) {
+      var isG = r[1] === 'Added reference' && r[5] === p[1];
+      var isL = r[1] === 'Removed reference' && r[4] === p[1];
+      if (!isG && !isL) return;
+      var d = dayKey(r[0]), delta = isG ? 1 : -1;
+      if (to && d <= to) upto += delta;
+      if (from && d < from) before += delta;
+      if ((!from || d >= from) && (!to || d <= to)) { if (isG) g++; else l++; }
+    });
+    var start = base + before;
+    var end = to ? (base + upto) : p[4];
+    return { partner: p, gained: g, lost: l, net: end - start, start: start, end: end };
+  }
+  function growthView() {
+    var w = el('div', {});
+    w.appendChild(el('h2', { text: 'Partner growth and decline' }));
+    w.appendChild(el('p', { class: 'muted', text: 'Growth is the change in the number of references observed on the public Odoo listing between the start and the end of the chosen period. It is not revenue, contract value or proof that a partner won or lost a customer: a listing can appear, disappear or return without any commercial change.' }));
+    var from = state.gfrom, to = state.gto;
+    w.appendChild(periodControls('gfrom', 'gto', render));
+    var periodText = (from || to)
+      ? 'Period ' + (from ? fmtDate(from) : fmtDate(DATA.trackingStart)) + ' to ' + (to ? fmtDate(to) : 'today')
+      : 'Period ' + fmtDate(DATA.trackingStart) + ' to today (since tracking started)';
+    w.appendChild(el('p', { class: 'muted', text: periodText + '. Starting and ending counts are the references observed at each end of the period, derived from the recorded listing changes.' }));
+    var rows = DATA.partners.map(function (p) { return partnerStats(p, from, to); });
+    var ranked = rows.slice().sort(function (a, b) { return b.net - a.net || b.end - a.end; });
+    var pct = function (s) {
+      if (!s.start) return '—';
+      var v = Math.round((s.net / s.start) * 1000) / 10;
+      return (v > 0 ? '+' : '') + v + '%';
+    };
+    var toRow = function (s) {
+      var name = el('button', { class: 'linkbtn', type: 'button', text: s.partner[1] });
+      name.addEventListener('click', function () { go('#/partner/' + s.partner[0]); });
+      var netTxt = (s.net > 0 ? '+' : '') + s.net;
+      var small = s.start > 0 && s.start < 5 ? ' *' : '';
+      return [name, num(s.gained), num(s.lost), netTxt, num(s.start), num(s.end), pct(s) + small];
+    };
+    var head = ['Partner', 'Gained', 'Lost', 'Net', 'Start', 'End', '% of start'];
+    var growing = ranked.filter(function (s) { return s.net > 0; }).slice(0, 10);
+    var declining = ranked.filter(function (s) { return s.net < 0; }).slice(-10).reverse();
+    w.appendChild(el('h3', { text: 'Fastest growing (top 10 by net references gained)' }));
+    w.appendChild(growing.length ? table(head, growing.map(toRow)) : el('p', { class: 'muted', text: 'No partner gained references in this period.' }));
+    w.appendChild(el('h3', { text: 'Declining (top 10 by net references lost)' }));
+    w.appendChild(declining.length ? table(head, declining.map(toRow)) : el('p', { class: 'muted', text: 'No partner lost references in this period.' }));
+    w.appendChild(el('p', { class: 'muted', text: 'Ranked by net change in references, never by percentage: a partner with a small base can show a large percentage from a single listing. * marks a partner that started the period with fewer than 5 references.' }));
+    w.appendChild(el('h3', { text: 'All partners ranked by net change' }));
+    w.appendChild(table(head, ranked.slice(0, (state.page + 1) * PAGE).map(toRow)));
+    w.appendChild(pager(ranked.length, render));
+    return w;
+  }
+
   function changesView() {
     var w = el('div', {});
     w.appendChild(filterPanel('changes', render, true, 'Change date'));
@@ -480,6 +549,7 @@
     v.innerHTML = '';
     tabs();
     if (r === 'partners') v.appendChild(partnersView());
+    else if (r === 'growth') v.appendChild(growthView());
     else if (r === 'clients') v.appendChild(clientsView());
     else if (r === 'changes') v.appendChild(changesView());
     else if (r === 'notifications') v.appendChild(notificationsView());
@@ -489,7 +559,7 @@
     else v.appendChild(overview());
   }
 
-  window.addEventListener('hashchange', function () { state.page = 0; state.q = ''; state.from = ''; state.to = ''; state.tag = ''; state.pfrom = ''; state.pto = ''; state.pjump = ''; render(); });
+  window.addEventListener('hashchange', function () { state.page = 0; state.q = ''; state.from = ''; state.to = ''; state.tag = ''; state.pfrom = ''; state.pto = ''; state.pjump = ''; state.gfrom = ''; state.gto = ''; render(); });
 
   fetch('data.json', { cache: 'no-store' }).then(function (r) {
     if (!r.ok) throw new Error('data ' + r.status);
