@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var DATA = null, REF = {}, PART = {}, HIST = {};
-  var state = { q: '', from: '', to: '', sort: '', tag: '', page: 0 };
+  var state = { q: '', from: '', to: '', sort: '', tag: '', page: 0, pfrom: '', pto: '', pjump: '' };
   var SORTS = {
     clients: [['newest', 'Newest first (last seen)'], ['oldest', 'Oldest first (last seen)'], ['name', 'Name A to Z'], ['name-desc', 'Name Z to A'], ['partner', 'Partner A to Z']],
     changes: [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['name', 'Name A to Z'], ['name-desc', 'Name Z to A']],
@@ -338,6 +338,27 @@
     return w;
   }
 
+  function firstObserved(id, fallback) { var r = REF[id]; return r ? r[7] : fallback; }
+  function lastSeenOf(id, fallback) {
+    var hs = HIST[id] || [], best = null;
+    hs.forEach(function (h) { if (h[5] && (!best || String(h[5]) > String(best))) best = h[5]; });
+    return best || fallback;
+  }
+  function glBlock(label, list, dateLabel, key) {
+    var box = el('div', { class: 'glblock' + (state.pjump === key ? ' flash' : '') });
+    box.appendChild(el('h4', { class: 'glhead', text: label + ' in this period (' + num(list.length) + ')' }));
+    if (!list.length) {
+      box.appendChild(el('p', { class: 'muted', text: 'No references ' + key + ' in this period.' }));
+      return box;
+    }
+    box.appendChild(table(['Client', 'Client ID', dateLabel], list.map(function (r) {
+      var b = el('button', { class: 'linkbtn pairname', type: 'button', text: r[3] || '' });
+      b.addEventListener('click', function () { go('#/client/' + r[2]); });
+      var d = r[0];
+      return [b, String(r[2]), fmtDate(d)];
+    })));
+    return box;
+  }
   function partnerPage(id) {
     var p = PART[id], w = el('div', {});
     if (!p) { w.appendChild(el('p', { class: 'muted', text: 'No partner with ID ' + id + '.' })); return w; }
@@ -346,7 +367,45 @@
     w.appendChild(back);
     w.appendChild(el('h2', { text: p[1] }));
     w.appendChild(el('p', { class: 'muted', text: 'Partner ID ' + p[0] + ' · ' + (p[2] || 'tier unrecorded') + ' · ' + num(p[4]) + ' references · ' + (p[8] ? 'directory listed' : 'directory absent, profile live') }));
-    w.appendChild(el('p', { text: 'Observed listing changes since ' + fmtDate(DATA.trackingStart) + ': ' + p[9] + ' reference(s) added, ' + p[10] + ' removed. These are listing observations, not deals won or lost.' }));
+    var gAll = DATA.allChanges.filter(function (r) { return r[1] === 'Added reference' && r[5] === p[1]; });
+    var lAll = DATA.allChanges.filter(function (r) { return r[1] === 'Removed reference' && r[4] === p[1]; });
+    var sum = el('p', {});
+    sum.appendChild(el('span', { text: 'Observed listing changes since ' + fmtDate(DATA.trackingStart) + ': ' }));
+    var gb = el('button', { class: 'linkbtn', type: 'button', text: p[9] + ' reference(s) added' });
+    gb.addEventListener('click', function () { state.pfrom = ''; state.pto = ''; state.pjump = 'gained'; render(); });
+    sum.appendChild(gb);
+    sum.appendChild(el('span', { text: ', ' }));
+    var lb = el('button', { class: 'linkbtn', type: 'button', text: p[10] + ' removed' });
+    lb.addEventListener('click', function () { state.pfrom = ''; state.pto = ''; state.pjump = 'lost'; render(); });
+    sum.appendChild(lb);
+    sum.appendChild(el('span', { text: '. Click a total for the exact references.' }));
+    w.appendChild(sum);
+    w.appendChild(el('h3', { text: 'References gained and lost' }));
+    w.appendChild(el('p', { class: 'muted', text: 'Observed directory listing changes in the chosen period: which references appeared under ' + p[1] + ' and which stopped appearing. Listing observations only, not confirmed contract wins or losses.' }));
+    var pf = el('div', { class: 'controls period' });
+    var fIn = el('input', { type: 'date', 'aria-label': 'Period from', value: state.pfrom || '' });
+    fIn.addEventListener('change', function () { state.pfrom = fIn.value; render(); });
+    var tIn = el('input', { type: 'date', 'aria-label': 'Period to', value: state.pto || '' });
+    tIn.addEventListener('change', function () { state.pto = tIn.value; render(); });
+    pf.appendChild(el('label', { class: 'datefield' }, [el('span', { text: 'Period from' }), fIn]));
+    pf.appendChild(el('label', { class: 'datefield' }, [el('span', { text: 'Period to' }), tIn]));
+    if (state.pfrom || state.pto) {
+      var clr = el('button', { class: 'more', type: 'button', text: 'Clear period' });
+      clr.addEventListener('click', function () { state.pfrom = ''; state.pto = ''; render(); });
+      pf.appendChild(clr);
+    }
+    w.appendChild(pf);
+    var inP = function (iso) { var k = dayKey(iso); return (!state.pfrom || k >= state.pfrom) && (!state.pto || k <= state.pto); };
+    var newestFirst = function (a, b) { return String(b[0]).localeCompare(String(a[0])); };
+    var gIn = gAll.filter(function (r) { return inP(r[0]); }).sort(newestFirst);
+    var lIn = lAll.filter(function (r) { return inP(r[0]); }).sort(newestFirst);
+    var periodText = (state.pfrom || state.pto)
+      ? 'for ' + (state.pfrom ? fmtDate(state.pfrom) : fmtDate(DATA.trackingStart)) + ' to ' + (state.pto ? fmtDate(state.pto) : 'today')
+      : 'since ' + fmtDate(DATA.trackingStart);
+    w.appendChild(el('p', { class: 'muted', text: 'Showing ' + periodText + '. Dates are the scan that observed the addition or the removal.' }));
+    w.appendChild(glBlock('Gained', gIn, 'Date observed', 'gained'));
+    w.appendChild(glBlock('Lost', lIn, 'Date observed', 'lost'));
+    state.pjump = '';
     if (p[3]) w.appendChild(el('p', {}, [el('a', { href: p[3], target: '_blank', rel: 'noopener', text: 'Partner page on the Odoo listing' })]));
     var mine = DATA.references.filter(function (r) { return r[4] === id; });
     w.appendChild(el('h3', { text: 'Current references (' + num(mine.length) + ')' }));
@@ -430,7 +489,7 @@
     else v.appendChild(overview());
   }
 
-  window.addEventListener('hashchange', function () { state.page = 0; state.q = ''; state.from = ''; state.to = ''; state.tag = ''; render(); });
+  window.addEventListener('hashchange', function () { state.page = 0; state.q = ''; state.from = ''; state.to = ''; state.tag = ''; state.pfrom = ''; state.pto = ''; state.pjump = ''; render(); });
 
   fetch('data.json', { cache: 'no-store' }).then(function (r) {
     if (!r.ok) throw new Error('data ' + r.status);

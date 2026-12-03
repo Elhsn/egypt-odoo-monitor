@@ -73,3 +73,9 @@ h3{font-size:16px;margin:22px 0 8px;font-weight:620}
 .sep{color:var(--ink2);margin:0 6px}
 h2 .h2partner{font-size:15px;font-weight:500;margin-left:10px;color:var(--ink2)}
 h2 .h2partner.partnerlabel{font-size:15px}
+
+.glblock{margin:8px 0 18px}
+.glhead{font-size:15px;margin:14px 0 6px;font-weight:620}
+.glblock.flash{outline:2px solid var(--teal);outline-offset:6px;border-radius:6px}
+.controls.period{margin:10px 0 14px}
+@media(max-width:700px){.glhead{font-size:14px}}
