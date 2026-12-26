@@ -1,29 +1,43 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Egypt Odoo market · partner and client reference monitor</title>
-<meta name="description" content="Public directory monitoring of Odoo partners in Egypt and the client references listed under them, with dated changes and history.">
-<link rel="stylesheet" href="style.css?v=4b3c1d0900">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6f63">
+<title>سوق Odoo في مصر · منصة استخبارات العملاء والمنافسين</title>
+<meta name="description" content="مراقبة عامة لشركاء Odoo في مصر ومراجع عملائهم من الدليل العام: ما تغيّر، ومتى رُصد، وأين يقف Digital Economics بينهم.">
+<link rel="stylesheet" href="style.css?v=20261226a">
 </head>
 <body>
-<div id="app" class="page">
+<div class="wrap">
   <header class="masthead">
-    <div class="brand">Digital Economics · Market intelligence</div>
-    <h1>The Egypt Odoo market</h1>
-    <p id="fact" class="fact">Loading the current collection…</p>
-    <p class="intro">Explore the market, find newly observed clients and follow partner-reference changes over time.</p>
-    <div id="retired" class="callout" hidden></div>
-    <div id="freshness" class="freshness"></div>
+    <div class="brandline">
+      <span class="brand">Digital Economics</span>
+      <span class="brandsep">·</span>
+      <span class="brandsub">استخبارات السوق</span>
+    </div>
+    <h1>سوق Odoo في مصر</h1>
+    <p class="lede" id="lede">شركاء الدليل العام ومراجعهم، وما تغيّر ومتى رُصد.</p>
+    <div class="searchwrap">
+      <input id="q" type="search" class="search" placeholder="ابحث عن شريك أو عميل…" autocomplete="off" aria-label="بحث">
+      <div id="results" class="results" hidden></div>
+    </div>
+    <div id="live" class="live" aria-live="polite"></div>
   </header>
-  <nav id="tabs" class="tabs" aria-label="Views"></nav>
-  <main id="view" class="view"><p class="muted">Loading…</p></main>
+  <nav id="tabs" class="tabs" aria-label="أقسام"></nav>
+  <main id="view" class="view"><p class="muted">جارٍ تحميل مجموعة البيانات…</p></main>
   <footer class="footer">
-    <p>Public-source market intelligence from the Odoo partner directory for Egypt. Listing changes are observations, not evidence of contracts won or lost.</p>
-    <p id="footnote" class="muted"></p>
+    <p>المصدر: دليل شركاء Odoo العام لمصر. كل رقم هنا مبني على صفحات عامة، ولا يوجد دفع أو تأكيد من الشريك أو العميل.</p>
+    <p class="muted" id="footline"></p>
   </footer>
 </div>
-<script src="app.js?v=4b3c1d0900"></script>
+<div id="modal" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <button class="x" id="mclose" type="button" aria-label="إغلاق">✕</button>
+    <h2 id="mtitle"></h2>
+    <div id="mbody"></div>
+  </div>
+</div>
+<script src="app.js?v=20261226a"></script>
 </body>
 </html>
