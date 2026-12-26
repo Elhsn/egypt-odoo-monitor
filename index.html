@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f6f63">
 <title>سوق Odoo في مصر · منصة استخبارات العملاء والمنافسين</title>
 <meta name="description" content="مراقبة عامة لشركاء Odoo في مصر ومراجع عملائهم من الدليل العام: ما تغيّر، ومتى رُصد، وأين يقف Digital Economics بينهم.">
-<link rel="stylesheet" href="style.css?v=20261226a">
+<link rel="stylesheet" href="style.css?v=20261226b">
 </head>
 <body>
 <div class="wrap">
@@ -38,6 +38,13 @@
     <div id="mbody"></div>
   </div>
 </div>
-<script src="app.js?v=20261226a"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+</script>
+<script src="app.js?v=20261226b"></script>
 </body>
 </html>

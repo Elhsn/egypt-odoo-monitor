@@ -285,3 +285,14 @@ td.n{unicode-bidi:plaintext}
 .mval{display:block;font-size:19px;font-weight:700;margin-top:2px;text-align:start;border:0;background:none;padding:0;font-variant-numeric:tabular-nums}
 .kvalbtn{display:block;border:0;background:none;padding:0;text-align:start;cursor:pointer}
 .kvalbtn:hover,.mval:hover{text-decoration:underline;text-decoration-style:dotted}
+
+/* progressive load: skeleton cards and the load indicator */
+.loadingcard{display:flex;flex-direction:column;gap:12px;margin:14px 0}
+.loadbar{position:relative;height:4px;border-radius:4px;background:var(--teal-soft);overflow:hidden}
+.loadbar span{position:absolute;top:0;bottom:0;width:38%;border-radius:4px;background:var(--teal);opacity:.55;animation:eomslide 1.15s ease-in-out infinite}
+@keyframes eomslide{0%{inset-inline-start:-40%}100%{inset-inline-start:100%}}
+.livedot.spin{background:var(--teal);box-shadow:0 0 0 3px var(--teal-soft);animation:eompulse .9s ease-in-out infinite}
+@keyframes eompulse{0%,100%{opacity:.35}50%{opacity:1}}
+.livebtn.upbtn{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.livebtn.upbtn:hover{background:#0c5a50}
+@media(prefers-reduced-motion:reduce){.loadbar span,.livedot.spin{animation:none}.loadbar span{inset-inline-start:0;width:100%}}

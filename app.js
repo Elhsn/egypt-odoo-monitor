@@ -4,7 +4,8 @@
   /* ---------- state ---------- */
   var D = null;
   var PART = {}, PNAME = {}, REF = {}, HIST = {}, BLANK = {};
-  var PREFS = {}, CHP = {}, NET = {}, MULTI = {}, NORMREF = {};
+  var PREFS = {}, CHP = {}, NET = {}, MULTI = {}, NORMREF = {}, REF_LAST = {};
+  var IDX = { partners: 0, refs: 0, hist: 0, ch: 0 };
   var CH = [], MV = [], NOTIF = [], RUNS = [];
   var DAY0 = '', FETCHFAIL = {}, LATEST = null;
   var state = { q: '', sort: '', page: 0, from: '', to: '', tag: '', flag: '', kind: '', tier: '',
@@ -34,11 +35,17 @@
   /* ---------- dates (Cairo) ---------- */
   var AR_MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var DTF = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  var PARTSC = {};
   function parts(iso) {
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return null;
-    var o = {};
-    DTF.formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
+    var ck = String(iso);
+    if (ck in PARTSC) return PARTSC[ck];
+    var d = new Date(iso), o = null;
+    if (!isNaN(d.getTime())) {
+      o = {};
+      DTF.formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
+    }
+    if (Object.keys(PARTSC).length > 900) PARTSC = {};
+    PARTSC[ck] = o;
     return o;
   }
   function fmtDay(s) {
@@ -57,10 +64,16 @@
     return Number(p.day) + ' ' + AR_MON[Number(p.month) - 1] + ' ' + p.year + '، ' + p.hour + ':' + p.minute;
   }
   function dayOf(iso) { var p = parts(iso); return p ? p.year + '-' + String(p.month).padStart(2, '0') + '-' + String(p.day).padStart(2, '0') : ''; }
+  var SHIFTC = {};
   function shiftDay(day, n) {
+    var ck = day + '|' + n, hit = SHIFTC[ck];
+    if (hit) return hit;
     var d = new Date(day + 'T00:00:00Z');
     d.setUTCDate(d.getUTCDate() + n);
-    return d.toISOString().slice(0, 10);
+    var v = d.toISOString().slice(0, 10);
+    if (Object.keys(SHIFTC).length > 400) SHIFTC = {};
+    SHIFTC[ck] = v;
+    return v;
   }
   function inWin(day, days) { return days ? day >= shiftDay(DAY0, -(days - 1)) : true; }
 
@@ -327,45 +340,62 @@
   function prepare(d) {
     D = d;
     DAY0 = dayOf(d.checkedAt);
-    (d.partners || []).forEach(function (p) {
-      PART[p[0]] = p; PNAME[p[1]] = p[0]; CHP[p[1]] = [];
-      NET[p[1]] = { added: 0, removed: 0, returned: 0, movedIn: 0, movedOut: 0 };
-    });
-    (d.references || []).forEach(function (r) {
-      REF[r[0]] = r; (PREFS[r[5]] = PREFS[r[5]] || []).push(r);
-      var n = normName(r[1]); NORMREF[r[0]] = n;
-      if (n) { MULTI[n] = MULTI[n] || { name: r[1], partners: {} }; MULTI[n].partners[r[5]] = 1; }
-    });
-    (d.history || []).forEach(function (h) { (HIST[h[1]] = HIST[h[1]] || []).push(h); });
-    CH = d.allChanges || []; MV = d.movements || []; NOTIF = d.notifications || []; RUNS = d.runs || [];
-    CH.forEach(function (r) {
-      var k = r[1], names = {};
-      [r[4], r[5]].forEach(function (n) { if (n && NET[n]) names[n] = 1; });
-      if (!Object.keys(names).length && r[3] && NET[r[3]]) names[r[3]] = 1;
-      Object.keys(names).forEach(function (n) {
-        if (CHP[n].indexOf(r) < 0) CHP[n].push(r);
-        if (k === 'Added reference' && r[5] === n) NET[n].added++;
-        else if (k === 'Returned to listing' && r[5] === n) NET[n].returned++;
-        else if (k === 'Removed reference' && r[4] === n) NET[n].removed++;
-        else if (k === 'Moved on listing') { if (r[5] === n) NET[n].movedIn++; if (r[4] === n) NET[n].movedOut++; }
-      });
-    });
-    LATEST = RUNS.length ? RUNS[RUNS.length - 1] : null;
-    if (LATEST && LATEST[10]) {
-      var m = /Fetch errors:\s*([0-9,\s]+)/.exec(LATEST[10]);
-      if (m) m[1].split(',').forEach(function (id) { var t = id.trim(); if (t) FETCHFAIL[t] = 1; });
+    var ps = d.partners || [];
+    for (var i = IDX.partners; i < ps.length; i++) {
+      var p = ps[i];
+      PART[p[0]] = p; PNAME[p[1]] = p[0];
+      if (!CHP[p[1]]) CHP[p[1]] = [];
+      if (!NET[p[1]]) NET[p[1]] = { added: 0, removed: 0, returned: 0, movedIn: 0, movedOut: 0 };
     }
+    IDX.partners = ps.length;
+    var rs = d.references || [];
+    for (var j = IDX.refs; j < rs.length; j++) {
+      var r = rs[j];
+      REF[r[0]] = r; (PREFS[r[5]] = PREFS[r[5]] || []).push(r);
+      var nn = normName(r[1]); NORMREF[r[0]] = nn;
+      if (nn) { MULTI[nn] = MULTI[nn] || { name: r[1], partners: {} }; MULTI[nn].partners[r[5]] = 1; }
+    }
+    IDX.refs = rs.length;
+    var hs = d.history || [];
+    for (var k = IDX.hist; k < hs.length; k++) {
+      var h = hs[k];
+      (HIST[h[1]] = HIST[h[1]] || []).push(h);
+    }
+    IDX.hist = hs.length;
+    CH = d.allChanges || []; MV = d.movements || []; NOTIF = d.notifications || []; RUNS = d.runs || [];
+    for (var m = IDX.ch; m < CH.length; m++) {
+      var c = CH[m], kind = c[1], names = {};
+      [c[4], c[5]].forEach(function (n) { if (n && NET[n]) names[n] = 1; });
+      if (!Object.keys(names).length && c[3] && NET[c[3]]) names[c[3]] = 1;
+      Object.keys(names).forEach(function (n) {
+        CHP[n] = CHP[n] || [];
+        CHP[n].push(c);
+        if (kind === 'Added reference' && c[5] === n) NET[n].added++;
+        else if (kind === 'Returned to listing' && c[5] === n) NET[n].returned++;
+        else if (kind === 'Removed reference' && c[4] === n) NET[n].removed++;
+        else if (kind === 'Moved on listing') { if (c[5] === n) NET[n].movedIn++; if (c[4] === n) NET[n].movedOut++; }
+      });
+      var rid = String(c[2]);
+      if (!REF_LAST[rid] || c[0] > REF_LAST[rid]) REF_LAST[rid] = c[0];
+    }
+    IDX.ch = CH.length;
+    LATEST = RUNS.length ? RUNS[RUNS.length - 1] : null;
+    FETCHFAIL = {};
+    if (LATEST && LATEST[10]) {
+      var fm = /Fetch errors:\s*([0-9,\s]+)/.exec(LATEST[10]);
+      if (fm) fm[1].split(',').forEach(function (id) { var t = id.trim(); if (t) FETCHFAIL[t] = 1; });
+    }
+  }
+  function resetIndex() {
+    PART = {}; PNAME = {}; REF = {}; PREFS = {}; HIST = {}; NORMREF = {}; MULTI = {}; CHP = {}; NET = {}; FETCHFAIL = {}; REF_LAST = {};
+    IDX = { partners: 0, refs: 0, hist: 0, ch: 0 };
   }
   function partnerLastChange(name) {
     var list = CHP[name] || [], best = '';
     list.forEach(function (r) { if (r[0] > best) best = r[0]; });
     return best;
   }
-  function refLastChange(id) {
-    var best = '';
-    CH.forEach(function (r) { if (String(r[2]) === String(id) && r[0] > best) best = r[0]; });
-    return best;
-  }
+  function refLastChange(id) { return REF_LAST[String(id)] || ''; }
   function partnerRefs(name) { return PREFS[name] || []; }
   function partnerVerified(name) {
     var p = PNAME[name];
@@ -825,11 +855,13 @@
   }
   function pulseView() {
     var w = el('div');
-    var total = (D.references || []).length;
+    var total = (D.counts && D.counts.references) || (D.references || []).length;
     var listed = (D.partners || []).filter(isListed).length;
-    var w7 = Object.keys(PNAME).map(function (n) { return windowStats(n, 7); });
+    var w7 = READY.changes ? Object.keys(PNAME).map(function (n) { return windowStats(n, 7); }) : [];
     var net7 = w7.reduce(function (s, x) { return s + x.net; }, 0);
     var active7 = w7.filter(function (x) { return x.total > 0; }).length;
+    var PENDING = '\u2026';
+    if (!READY.changes || !READY.refs || !READY.runs) RST.partial = true;
     var sorted = Object.keys(PNAME).sort(function (a, b) { return partnerRefs(b).length - partnerRefs(a).length; });
     var top10 = sorted.slice(0, 10).reduce(function (s, n) { return s + partnerRefs(n).length; }, 0);
 
@@ -838,30 +870,49 @@
       provBtn('المراجع المدرجة', 'كل صف في مجموعة البيانات يمثل عميلًا ظاهرًا في قائمة شريك على الدليل العام. العدد الحالي ' + num(total) + ' مرجعًا.', [['الحقل', 'references'], ['تاريخ الرصد', fmtStamp(D.checkedAt)]], null, '#/clients', 'اعرض كل المراجع')));
     kpis.appendChild(kpi('شركاء في الدليل', listed, 'من ' + num((D.partners || []).length) + ' ملفًا مراقَبًا',
       provBtn('الشركاء المدرجون', 'الشركاء الظاهرون في دليل Odoo لمصر الآن. الملفات التي خرجت من الدليل تبقى مراقبة بصفحاتها.', [['مدرج', listed], ['ملفات مراقبة', (D.partners || []).length]], null, '#/partners', 'اعرض الشركاء')));
-    kpis.appendChild(kpi('صافي التغيّر · 7 أيام', (net7 > 0 ? '+' : '') + net7, 'ظهور واختفاء في القوائم',
+    kpis.appendChild(kpi('صافي التغيّر · 7 أيام', READY.changes ? ((net7 > 0 ? '+' : '') + net7) : PENDING, 'ظهور واختفاء في القوائم',
       provBtn('صافي تغيّر 7 أيام', 'مجموع (ظهور + عودة + انتقال داخل) ناقص (اختفاء + انتقال خارج) في قوائم كل الشركاء خلال آخر 7 أيام.', [['من', fmtDay(shiftDay(DAY0, -6))], ['إلى', fmtDay(DAY0)]], null, '#/moves?since=7', 'كل التغيّرات'), net7 > 0 ? 'good' : (net7 < 0 ? 'bad' : '')));
-    kpis.appendChild(kpi('شركاء تحركوا · 7 أيام', active7, 'أي تغيّر في صفحتهم أو قائمتهم',
+    kpis.appendChild(kpi('شركاء تحركوا · 7 أيام', READY.changes ? active7 : PENDING, 'أي تغيّر في صفحتهم أو قائمتهم',
       provBtn('الشركاء النشطون', 'عدد الشركاء الذين رُصد لهم أي تغيّر (قائمة أو بيانات) خلال آخر 7 أيام.', null, null, '#/partners?since=7', 'اعرضهم')));
-    kpis.appendChild(kpi('تركّز أعلى 10', Math.round(top10 / total * 100) + '%', 'من كل المراجع المدرجة',
+    kpis.appendChild(kpi('تركّز أعلى 10', READY.refs ? (Math.round(top10 / total * 100) + '%') : PENDING, 'من كل المراجع المدرجة',
       provBtn('تركّز القوائم', 'نسبة المراجع الموجودة عند أكبر 10 شركاء من إجمالي المراجع. مقياس تركّز، وليس حصة سوق.', [['أعلى 10', num(top10)], ['الإجمالي', num(total)]], null, '#/partners', 'قائمة الشركاء')));
-    kpis.appendChild(kpi('تعذر التحقق', Object.keys(FETCHFAIL).length, 'في آخر مسح كامل',
+    kpis.appendChild(kpi('تعذر التحقق', READY.runs ? Object.keys(FETCHFAIL).length : PENDING, 'في آخر مسح كامل',
       provBtn('تعذر التحقق', 'شركاء فشل جلب صفحتهم في آخر مسح كامل، فبياناتهم من فحص أقدم.', null, Object.keys(FETCHFAIL).map(function (id) { return smallEvent((PART[id] || [0, id])[1], 'المعرّف ' + id); }), '#/partners?flag=unverified', 'اعرضهم')));
     w.appendChild(kpis);
 
-    var sig = buildSignals();
     w.appendChild(el('h2', { text: 'ما يستحق النظر' }));
     w.appendChild(el('p', { class: 'muted', text: 'إشارات مبنية على تغيّرات القوائم العامة فقط. كل بطاقة تفتح سجلاتها.' }));
-    sig.forEach(function (s, i) { w.appendChild(signalCard(s, i)); });
+    var sigWrap = el('div');
+    if (READY.changes && READY.refs) {
+      w.appendChild(sigWrap);
+    } else {
+      w.appendChild(loadingCard(LOADING.msg));
+    }
 
-    var latest = CH.slice().sort(function (a, b) { return String(b[0]).localeCompare(String(a[0])); }).slice(0, 8);
     var head = el('div', { class: 'sechead' }, [el('h2', { text: 'أحدث ما رُصد' })]);
     var all = el('button', { class: 'btn ghost', type: 'button', text: 'كل التغيّرات ←' });
     all.addEventListener('click', function () { go('#/moves'); });
     head.appendChild(all);
     w.appendChild(head);
-    var box = el('div', { class: 'card' });
-    latest.forEach(function (r) { box.appendChild(changeRow(r)); });
-    w.appendChild(box);
+    var latestWrap = el('div');
+    if (READY.changes) {
+      w.appendChild(latestWrap);
+      /* signals and change rows are the heaviest part of this screen: fill them after the
+         KPI block has painted so the first view is never held back by them */
+      var fill = function () {
+        if (sigWrap.isConnected && !sigWrap.firstChild) {
+          buildSignals().forEach(function (s, i) { sigWrap.appendChild(signalCard(s, i)); });
+        }
+        if (latestWrap.isConnected && !latestWrap.firstChild) {
+          var box = el('div', { class: 'card' });
+          CH.slice().sort(function (a, b) { return String(b[0]).localeCompare(String(a[0])); }).slice(0, 8).forEach(function (r) { box.appendChild(changeRow(r)); });
+          latestWrap.appendChild(box);
+        }
+      };
+      setTimeout(fill, 0);
+    } else {
+      w.appendChild(loadingCard(LOADING.msg));
+    }
     w.appendChild(el('h2', { text: 'حالة البيانات' }));
     w.appendChild(livePanel());
     return w;
@@ -873,6 +924,7 @@
     return (CHP[name] || []).filter(function (r) { return inWin(r[0], days) && (!kinds || kinds.indexOf(kindOf(r)) >= 0); });
   }
   function competitorsView() {
+    var gate = needReady(['changes', 'refs']); if (gate) return gate;
     var w = el('div');
     var DE = 'Digital Economics', deId = PNAME[DE], dp = PART[deId];
     var ranked = rankList(), rank = ranked.indexOf(DE) + 1;
@@ -1001,6 +1053,7 @@
 
   /* ---------- views: clients ---------- */
   function clientsView() {
+    var gate = needReady(['refs']); if (gate) return gate;
     var w = el('div');
     var list = (D.references || []).filter(clientMatch);
     var s = state.sort || 'newest';
@@ -1076,6 +1129,7 @@
 
   /* ---------- views: moves ---------- */
   function movesView() {
+    var gate = needReady(['changes']); if (gate) return gate;
     var w = el('div');
     var list = CH.filter(changeMatch).sort(function (a, b) { return String(b[0]).localeCompare(String(a[0])); });
     w.appendChild(filterPanel({
@@ -1105,6 +1159,7 @@
 
   /* ---------- views: growth ---------- */
   function growthView() {
+    var gate = needReady(['changes', 'refs']); if (gate) return gate;
     var w = el('div');
     var from = state.from, to = state.to;
     w.appendChild(el('h2', { text: 'النمو والتراجع' }));
@@ -1165,6 +1220,7 @@
 
   /* ---------- views: partners ---------- */
   function partnersView() {
+    var gate = needReady(['changes']); if (gate) return gate;
     var w = el('div');
     var list = (D.partners || []).filter(partnerMatch);
     var s = state.sort || 'refs';
@@ -1213,6 +1269,7 @@
 
   /* ---------- views: watchlist ---------- */
   function watchView() {
+    var gate = needReady(['refs', 'changes']); if (gate) return gate;
     var w = el('div');
     w.appendChild(el('h2', { text: 'قائمتي' }));
     w.appendChild(el('p', { class: 'muted', text: 'محفوظة على هذا الجهاز. اضغط النجمة على أي شريك أو عميل لإضافته، ثم افتح القائمة قبل مكالمة أو زيارة.' }));
@@ -1257,6 +1314,7 @@
 
   /* ---------- views: method ---------- */
   function methodView() {
+    var gate = needReady(['runs']); if (gate) return gate;
     var w = el('div');
     w.appendChild(el('h2', { text: 'كيف تُجمع البيانات' }));
     var card = el('div', { class: 'card' });
@@ -1316,6 +1374,7 @@
 
   /* ---------- detail: partner ---------- */
   function partnerDetail(id) {
+    var gate = needReady(['refs', 'changes', 'hist']); if (gate) return gate;
     var p = PART[id], w = el('div');
     var back = el('button', { class: 'back', type: 'button', text: '→ كل الشركاء' });
     back.addEventListener('click', function () { go('#/partners'); });
@@ -1404,6 +1463,7 @@
 
   /* ---------- detail: client ---------- */
   function clientDetail(id) {
+    var gate = needReady(['refs', 'hist', 'changes']); if (gate) return gate;
     var r = REF[id], w = el('div');
     var back = el('button', { class: 'back', type: 'button', text: '→ كل العملاء' });
     back.addEventListener('click', function () { go('#/clients'); });
@@ -1493,6 +1553,12 @@
     var p1 = el('span', { class: 'livepill' }, [el('span', { class: 'livedot' }), el('span', { text: 'فحص الدليل ' + fmtStamp(D.directoryCheckedAt || D.checkedAt) })]);
     var p2 = el('span', { class: 'livepill' }, [el('span', { text: 'مسح كامل ' + fmtStamp(D.fullScanAt || D.checkedAt) })]);
     box.appendChild(p1); box.appendChild(p2);
+    if (LOADING.active) box.appendChild(el('span', { class: 'livepill loadpill' }, [el('span', { class: 'livedot spin' }), el('span', { text: LOADING.msg })]));
+    if (UPDATED) {
+      var ub = el('button', { class: 'livebtn upbtn', type: 'button', text: 'فحص أحدث متاح — تحديث' });
+      ub.addEventListener('click', function () { location.reload(); });
+      box.appendChild(ub);
+    }
     var b = el('button', { class: 'livebtn', type: 'button', text: 'ما معنى «حي»؟' });
     b.addEventListener('click', function () {
       openModal('ما معنى «حي» هنا؟', function (body) {
@@ -1569,8 +1635,10 @@
   /* ---------- render ---------- */
   function render() {
     var r = route(), id = routeId(), v = document.getElementById('view');
-    clear(v); tabs(); liveStrip(); ledeLine(); footline();
-    if (!D) { v.appendChild(el('p', { class: 'muted', text: 'جارٍ التحميل…' })); return; }
+    clear(v);
+    RST.gated = false; RST.partial = false; RST.loading = LOADING.active;
+    tabs(); liveStrip(); ledeLine(); footline();
+    if (!D || !READY.meta) { v.appendChild(loadingCard('جارٍ تحميل مجموعة البيانات…')); return; }
     try {
       if (r === 'partners') v.appendChild(partnersView());
       else if (r === 'partner') v.appendChild(partnerDetail(id));
@@ -1589,6 +1657,265 @@
     window.scrollTo(0, 0);
   }
 
+
+  /* ---------- progressive data load ---------- */
+  var READY = { meta: false, refs: false, changes: false, hist: false, runs: false, done: false };
+  var LOADING = { active: true, msg: 'جارٍ تحميل مجموعة البيانات…' };
+  var UPDATED = false, SEARCHWIRED = false, FIRSTPAINT = false;
+  var NEED_MORE = { need: true };
+  function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+
+  function loadingCard(msg) {
+    return el('div', { class: 'card loadingcard' }, [
+      el('div', { class: 'loadbar' }, [el('span')]),
+      el('p', { class: 'muted', text: msg })
+    ]);
+  }
+  var RST = { gated: false, partial: false, loading: false };
+  function needReady(list) {
+    for (var i = 0; i < list.length; i++) {
+      if (!READY[list[i]]) { RST.gated = true; return loadingCard(LOADING.msg); }
+    }
+    return null;
+  }
+  function firstPaint() {
+    if (FIRSTPAINT) return;
+    FIRSTPAINT = true;
+    applyHash();
+    if (!SEARCHWIRED) { SEARCHWIRED = true; wireSearch(); }
+    render();
+  }
+  function refresh() {
+    if (!FIRSTPAINT || !D || !READY.meta) return;
+    if (!RST.gated && !RST.partial && RST.loading === LOADING.active) return;
+    var y = window.scrollY || 0;
+    render();
+    window.scrollTo(0, y);
+  }
+
+  /* Incremental JSON reader: emits each top-level key and each array element as it
+     arrives, so the first screen can render long before the last byte lands. */
+  function streamParser(cb) {
+    var buf = '', pos = 0, st = 'start', key = null, arrKey = null, done = false;
+    function fail(m) { throw new Error(m); }
+    function skipWs() {
+      while (pos < buf.length) { var c = buf.charCodeAt(pos);
+        if (c === 32 || c === 10 || c === 13 || c === 9) pos++; else break; }
+    }
+    function scanString(i) {
+      var j = i + 1;
+      while (j < buf.length) {
+        var c = buf[j];
+        if (c === '\\') { j += 2; continue; }
+        if (c === '"') return j + 1;
+        j++;
+      }
+      return -1;
+    }
+    function any() {
+      skipWs();
+      if (pos >= buf.length) throw NEED_MORE;
+      var c = buf[pos];
+      if (c === '"') {
+        var e = scanString(pos);
+        if (e < 0) throw NEED_MORE;
+        var v = JSON.parse(buf.slice(pos, e));
+        pos = e;
+        return v;
+      }
+      if (c === '{') {
+        pos++;
+        var o = {};
+        for (;;) {
+          skipWs(); if (pos >= buf.length) throw NEED_MORE;
+          if (buf[pos] === '}') { pos++; return o; }
+          if (buf[pos] === ',') { pos++; continue; }
+          var k = any();
+          skipWs(); if (pos >= buf.length) throw NEED_MORE;
+          if (buf[pos] !== ':') fail('expected :');
+          pos++;
+          o[k] = any();
+        }
+      }
+      if (c === '[') {
+        pos++;
+        var a = [];
+        for (;;) {
+          skipWs(); if (pos >= buf.length) throw NEED_MORE;
+          if (buf[pos] === ']') { pos++; return a; }
+          if (buf[pos] === ',') { pos++; continue; }
+          a.push(any());
+        }
+      }
+      var start = pos;
+      while (pos < buf.length) {
+        var d = buf[pos];
+        if (d === ',' || d === ']' || d === '}' || d === ' ' || d === '\n' || d === '\r' || d === '\t') break;
+        pos++;
+      }
+      if (pos >= buf.length) { pos = start; throw NEED_MORE; }
+      var raw = buf.slice(start, pos);
+      if (!raw) fail('empty token');
+      if (raw === 'null') return null;
+      if (raw === 'true') return true;
+      if (raw === 'false') return false;
+      var n = Number(raw);
+      if (!isFinite(n)) fail('bad number');
+      return n;
+    }
+    function step() {
+      if (done) return false;
+      if (st === 'start') {
+        skipWs(); if (pos >= buf.length) return false;
+        if (buf[pos] !== '{') fail('expected {');
+        pos++; st = 'key'; return true;
+      }
+      if (st === 'key') {
+        skipWs(); if (pos >= buf.length) return false;
+        if (buf[pos] === '}') { pos++; done = true; if (cb.done) cb.done(); return true; }
+        if (buf[pos] === ',') { pos++; return true; }
+        key = any(); st = 'colon'; return true;
+      }
+      if (st === 'colon') {
+        skipWs(); if (pos >= buf.length) return false;
+        if (buf[pos] !== ':') fail('expected :');
+        pos++; st = 'value'; return true;
+      }
+      if (st === 'value') {
+        skipWs(); if (pos >= buf.length) return false;
+        if (buf[pos] === '[') {
+          pos++; arrKey = key; key = null; st = 'item';
+          if (cb.array) cb.array(arrKey);
+          return true;
+        }
+        var v = any(); var kk = key; key = null; st = 'key';
+        if (cb.value) cb.value(kk, v);
+        return true;
+      }
+      if (st === 'item') {
+        skipWs(); if (pos >= buf.length) return false;
+        if (buf[pos] === ']') {
+          pos++; var ak = arrKey; arrKey = null; st = 'key';
+          if (cb.end) cb.end(ak);
+          return true;
+        }
+        if (buf[pos] === ',') { pos++; return true; }
+        var it = any();
+        if (cb.item) cb.item(arrKey, it);
+        return true;
+      }
+      return false;
+    }
+    return {
+      feed: function (text) {
+        buf += text;
+        for (;;) {
+          var unit = pos;
+          try { if (!step()) break; }
+          catch (e) { if (e === NEED_MORE) { pos = unit; break; } throw e; }
+          if (pos > 200000) { buf = buf.slice(pos); pos = 0; }
+        }
+        return done;
+      },
+      finish: function () { return done; }
+    };
+  }
+
+  var HANDLERS = {
+    value: function (k, v) { D[k] = v; },
+    array: function (k) { D[k] = []; },
+    item: function (k, it) { if (!D[k]) D[k] = []; D[k].push(it); },
+    end: function (k) { stageDone(k); },
+    done: function () { finishLoad(); }
+  };
+
+  function stageDone(k) {
+    if (k === 'partners') {
+      READY.meta = true;
+      LOADING.msg = 'جارٍ تحميل المراجع…';
+      prepare(D); firstPaint();
+    } else if (k === 'references') {
+      READY.refs = true;
+      LOADING.msg = 'جارٍ تحميل سجل التغييرات…';
+      prepare(D); refresh();
+    } else if (k === 'history') {
+      READY.hist = true;
+      prepare(D); refresh();
+    } else if (k === 'allChanges') {
+      READY.changes = true;
+      LOADING.msg = 'جارٍ تحميل بقية السجلات…';
+      prepare(D); refresh();
+    } else if (k === 'runs') {
+      READY.runs = true;
+      prepare(D); refresh();
+    }
+  }
+  function finishLoad() {
+    READY.meta = READY.refs = READY.changes = READY.hist = READY.runs = READY.done = true;
+    LOADING.active = false;
+    prepare(D);
+    if (!FIRSTPAINT) firstPaint(); else refresh();
+  }
+  function applyFull(d) { D = d || {}; finishLoad(); }
+
+  function readStream(r) {
+    var reader = r.body.getReader(), dec = new TextDecoder('utf-8');
+    var all = '', parser = streamParser(HANDLERS);
+    var SLICE = 65536, BUDGET = 12;
+    function feedChunk(chunk) {
+      var i = 0, t0 = now();
+      function slice() {
+        var end = Math.min(i + SLICE, chunk.length);
+        parser.feed(chunk.slice(i, end));
+        i = end;
+        if (i < chunk.length && now() - t0 > BUDGET) {
+          return new Promise(function (r) { setTimeout(r, 0); }).then(function () { t0 = now(); return slice(); });
+        }
+        if (i < chunk.length) return slice();
+      }
+      return slice();
+    }
+    function pump() {
+      return reader.read().then(function (res) {
+        if (res.done) return;
+        var chunk = dec.decode(res.value, { stream: true });
+        all += chunk;
+        return Promise.resolve(feedChunk(chunk)).then(pump);
+      });
+    }
+    return pump().then(function () {
+      if (!parser.finish()) throw new Error('incomplete dataset');
+      all = '';
+    }).catch(function (e) {
+      try { reader.cancel(); } catch (x) {}
+      if (all) { try { applyFull(JSON.parse(all)); return; } catch (x) {} }
+      throw e;
+    });
+  }
+
+  function beginLoad() {
+    D = {};
+    resetIndex();
+    READY = { meta: false, refs: false, changes: false, hist: false, runs: false, done: false };
+    LOADING.active = true; LOADING.msg = 'جارٍ تحميل مجموعة البيانات…';
+    fetch('logoblanks.json', { cache: 'default' }).then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (b) {
+        ((b && b.blank) || []).forEach(function (id) { BLANK[String(id)] = 1; });
+        if (FIRSTPAINT) refresh();
+      });
+    fetch('data.json', { cache: 'default' }).then(function (r) {
+      if (!r.ok) throw new Error('data ' + r.status);
+      if (!r.body || typeof r.body.getReader !== 'function' || typeof TextDecoder === 'undefined') {
+        return r.json().then(applyFull);
+      }
+      return readStream(r);
+    }).catch(function (e) {
+      var v = document.getElementById('view');
+      if (v) v.textContent = 'تعذر تحميل مجموعة البيانات. ' + e.message;
+    });
+  }
+
   /* ---------- boot ---------- */
   document.addEventListener('click', function (e) {
     var m = document.getElementById('modal');
@@ -1599,18 +1926,10 @@
   window.addEventListener('hashchange', function () { applyHash(); state.page = 0; state.pfrom = ''; state.pto = ''; render(); });
 
   loadWatch();
-  fetch('data.json', { cache: 'no-store' }).then(function (r) {
-    if (!r.ok) throw new Error('data ' + r.status);
-    return r.json();
-  }).then(function (d) {
-    prepare(d);
-    return fetch('logoblanks.json', { cache: 'no-store' }).then(function (b) { return b.ok ? b.json() : null; }).catch(function () { return null; });
-  }).then(function (b) {
-    ((b && b.blank) || []).forEach(function (id) { BLANK[String(id)] = 1; });
-    applyHash();
-    wireSearch();
-    render();
-  }).catch(function (e) {
-    document.getElementById('view').textContent = 'تعذر تحميل مجموعة البيانات. ' + e.message;
-  });
+  if ('serviceWorker' in navigator && navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'eom-data-updated') { UPDATED = true; liveStrip(); }
+    });
+  }
+  beginLoad();
 })();
