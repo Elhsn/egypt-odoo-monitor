@@ -282,3 +282,6 @@ td.n{unicode-bidi:plaintext}
 .card .kv dt:last-of-type,.card .kv dd:last-of-type{border-bottom:0}
 .subrow{display:flex;flex-wrap:wrap;gap:4px 12px}
 .subrow span{unicode-bidi:plaintext}
+.mval{display:block;font-size:19px;font-weight:700;margin-top:2px;text-align:start;border:0;background:none;padding:0;font-variant-numeric:tabular-nums}
+.kvalbtn{display:block;border:0;background:none;padding:0;text-align:start;cursor:pointer}
+.kvalbtn:hover,.mval:hover{text-decoration:underline;text-decoration-style:dotted}

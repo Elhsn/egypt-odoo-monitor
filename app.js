@@ -226,7 +226,14 @@
   function kpi(label, value, sub, prov, cls) {
     var box = el('div', { class: 'kpi' + (cls ? ' ' + cls : '') });
     box.appendChild(el('span', { class: 'klabel', text: label }));
-    box.appendChild(el('strong', { class: 'kval', text: typeof value === 'number' ? num(value) : bidi(value) }));
+    var ktext = typeof value === 'number' ? num(value) : bidi(value);
+    if (prov) {
+      var kvb = el('button', { class: 'kval kvalbtn', type: 'button', text: ktext });
+      kvb.addEventListener('click', function () { prov.click(); });
+      box.appendChild(kvb);
+    } else {
+      box.appendChild(el('strong', { class: 'kval', text: ktext }));
+    }
     if (sub) box.appendChild(el('span', { class: 'ksub', text: sub }));
     if (prov) box.appendChild(prov);
     return box;
@@ -975,7 +982,13 @@
   function miniStat(label, value, prov) {
     var m = el('div', { class: 'm' });
     m.appendChild(el('span', { text: label }));
-    m.appendChild(el('strong', { text: bidi(value) }));
+    if (prov) {
+      var vb = el('button', { class: 'mval numbtn', type: 'button', text: bidi(value) });
+      vb.addEventListener('click', function () { prov.click(); });
+      m.appendChild(vb);
+    } else {
+      m.appendChild(el('strong', { text: bidi(value) }));
+    }
     if (prov) m.appendChild(prov);
     return m;
   }
