@@ -1553,6 +1553,13 @@
     var p1 = el('span', { class: 'livepill' }, [el('span', { class: 'livedot' }), el('span', { text: 'فحص الدليل ' + fmtStamp(D.directoryCheckedAt || D.checkedAt) })]);
     var p2 = el('span', { class: 'livepill' }, [el('span', { text: 'مسح كامل ' + fmtStamp(D.fullScanAt || D.checkedAt) })]);
     box.appendChild(p1); box.appendChild(p2);
+    var la = D.lastAttempt;
+    if (la && la.at) {
+      var laBad = la.completed === false;
+      var laKids = [el('span', { class: 'livedot' + (laBad ? ' bad' : '') }), el('span', { text: 'آخر محاولة ' + (laBad ? 'فشلت ' : 'نجحت ') + fmtStamp(la.at) })];
+      if (laBad && la.failure) laKids.push(el('span', { class: 'chip t-warn', text: String(la.failure).slice(0, 80) }));
+      box.appendChild(el('span', { class: 'livepill', title: (la.kind || '') + (laBad ? '' : ' · اكتملت بنجاح') }, laKids));
+    }
     if (LOADING.active) box.appendChild(el('span', { class: 'livepill loadpill' }, [el('span', { class: 'livedot spin' }), el('span', { text: LOADING.msg })]));
     if (UPDATED) {
       var ub = el('button', { class: 'livebtn upbtn', type: 'button', text: 'فحص أحدث متاح — تحديث' });

@@ -50,6 +50,7 @@ input.search:focus{outline:2px solid var(--teal-soft);border-color:var(--teal)}
 /* live strip */
 .live{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:12px;color:var(--ink2)}
 .livedot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px var(--good-bg);flex:0 0 auto}
+.livedot.bad{background:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
 .livepill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--hair);background:var(--card);border-radius:999px;padding:6px 11px}
 .livebtn{background:none;border:1px solid var(--hair);border-radius:999px;padding:6px 11px;font-size:12px;color:var(--teal);cursor:pointer;min-height:32px}
 .livebtn:hover{background:var(--teal-soft)}
